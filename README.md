@@ -31,3 +31,50 @@ The service is reachable at Web UI: http://localhost:8000/ui/
 docker rm -f sportschedule
 docker volume rm sportschedule-data
 ```
+
+---
+
+## Backup and Recovery
+
+## Start the application
+
+```bash
+docker build -t sportschedule:1.0 .
+docker run -d --name sportschedule -p 8000:8000 -e SPORTSCHEDULE_SEED=1 -v sportschedule-data:/data sportschedule:1.0
+```
+
+The service is reachable at Web UI: http://localhost:8000/ui/
+
+## Create a backup
+
+```bash
+./scripts/backup.sh
+```
+
+## Simulate failure
+
+```bash
+docker stop sportschedule
+docker rm sportschedule
+```
+
+Start the application in the new volume
+
+```bash
+docker volume create sportschedule-recovery
+docker run -d --name sportschedule -p 8000:8000 -e SPORTSCHEDULE_SEED=1 -v sportschedule-recovery:/data sportschedule:1.0
+```
+
+## Restore the backup
+
+Don't forget to change backup filename
+
+```bash
+./scripts/restore.sh backups/YOUR_BACKUP_FILE.db
+```
+
+To get current timestamp use the following command:
+
+```bash
+date -u +”%Y-%m-%d %H:%M:%S”
+```
