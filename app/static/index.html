@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportSchedule — sports facility booking</title>
+<style>
+:root{
+  --bg:#f4f6fb;
+  --panel:#ffffff;
+  --panel-2:#f1f4fa;
+  --line:#e1e6f0;
+  --line-strong:#c9d2e3;
+  --text:#1b2333;
+  --muted:#6a7690;
+  --accent:#2f6fed;
+  --accent-hover:#1d5ad4;
+  --ok:#16a34a;
+  --err:#dc2626;
+  --warn:#d97706;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(16,24,40,.05), 0 6px 16px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+     font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 22px;
+       border-bottom:1px solid var(--line);background:var(--panel);
+       box-shadow:0 1px 0 rgba(16,24,40,.02)}
+.brand{font-weight:700;font-size:18px;letter-spacing:.3px;color:var(--text)}
+.brand span{color:var(--accent)}
+header .spacer{flex:1}
+.chip{font-size:13px;color:var(--muted);border:1px solid var(--line);
+      padding:4px 10px;border-radius:999px;background:var(--panel-2)}
+main{max-width:1180px;margin:0 auto;padding:22px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+      padding:18px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 14px;font-size:15px;text-transform:uppercase;letter-spacing:.08em;
+         color:var(--muted);font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line-strong);
+             background:#fbfcfe;color:var(--text)}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+button{cursor:pointer;border:0;border-radius:9px;padding:10px 16px;
+       background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s}
+button:hover:not(:disabled){background:var(--accent-hover)}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500}
+button.ghost:hover:not(:disabled){background:var(--panel-2);color:var(--text)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:end}
+.row > *{flex:1}
+.row > button{flex:0 0 auto}
+ul.list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.list li{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+           padding:10px 12px;font-size:14px}
+ul.list li .meta{color:var(--muted);font-size:12.5px;margin-top:4px}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;
+     border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.tag.open{color:var(--ok);border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.06)}
+.tag.booked{color:var(--warn);border-color:rgba(217,119,6,.35);background:rgba(217,119,6,.06)}
+.bar{height:10px;background:var(--panel-2);border-radius:999px;overflow:hidden;
+     margin:10px 0 6px;border:1px solid var(--line)}
+.bar > i{display:block;height:100%;width:0;
+         background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .25s}
+.bar.full > i{background:linear-gradient(90deg,var(--warn),var(--err))}
+.kv{display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;color:var(--muted)}
+.kv b{color:var(--text);font-weight:600}
+#login-view{max-width:430px;margin:9vh auto;padding:0 22px}
+#login-view .card{padding:26px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:12px}
+.hint button{font-size:12px;padding:6px 10px;margin:2px 0}
+#toast{position:fixed;right:18px;bottom:18px;max-width:430px;padding:12px 16px;
+       border-radius:10px;background:var(--panel);border:1px solid var(--line);
+       font-size:14px;display:none;z-index:50;
+       box-shadow:0 10px 30px rgba(16,24,40,.15)}
+#toast.err{border-color:#fecaca;color:#b91c1c;background:#fef2f2}
+#toast.ok{border-color:#bbf7d0;color:#166534;background:#f0fdf4}
+pre{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:12px;overflow:auto;font-size:12.5px;max-height:230px;margin:0;color:var(--text)}
+.muted{color:var(--muted)}
+.slot-row{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.slot-row .del{flex:0 0 auto;padding:6px 10px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Sport<span>Schedule</span></div>
+  <div class="spacer"></div>
+  <div class="chip" id="tenant-chip" hidden></div>
+  <button class="ghost" id="logout" hidden>Sign out</button>
+</header>
+
+<section id="login-view">
+  <div class="card">
+    <h2>Sign in</h2>
+    <p class="muted" style="margin:0 0 6px">Enter the credentials issued to your organisation.</p>
+    <form id="login-form">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username"
+             placeholder="nevskaya_volna@mail.ru" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button type="submit" style="width:100%">Sign in</button></div>
+    </form>
+    <p class="hint">Demo accounts:
+      <button class="ghost" type="button"
+              data-email="nevskaya_volna@mail.ru" data-password="nevskaya-demo-pass-1">A · Starter</button>
+      <button class="ghost" type="button"
+              data-email="ekran@mail.ru"  data-password="ekran-demo-pass-2">B · Pro</button>
+    </p>
+  </div>
+</section>
+
+<main id="app-view" hidden>
+  <div class="grid">
+
+    <div class="card">
+      <h2>Organisation</h2>
+      <div class="kv"><span>Name</span><b id="me-org">—</b></div>
+      <div class="kv"><span>Plan</span><b id="me-plan">—</b></div>
+      <div class="kv"><span>Current slots</span><b id="me-usage-text">—</b></div>
+      <div class="bar" id="me-bar"><i></i></div>
+      <div class="kv"><span>Venues</span><b id="me-venues">0</b></div>
+      <div class="kv"><span>Slots</span><b id="me-slots">0</b></div>
+      <div class="kv"><span>Bookings</span><b id="me-bookings">0</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Venues</h2>
+      <form id="venue-form">
+        <div class="row">
+          <div><label for="venue-name">Name</label>
+            <input id="venue-name" required placeholder="Main hall"></div>
+          <div><label for="venue-kind">Kind</label>
+            <select id="venue-kind">
+              <option>hall</option><option>court</option><option>pool</option><option>lane</option>
+            </select></div>
+          <div style="flex:0 0 110px"><label for="venue-capacity">Capacity</label>
+            <input id="venue-capacity" type="number" min="1" value="20"></div>
+        </div>
+        <div style="margin-top:12px"><button type="submit">Register venue</button></div>
+      </form>
+      <ul class="list" id="venues-list"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Publish a slot</h2>
+      <form id="slot-form">
+        <label for="slot-venue">Venue</label>
+        <select id="slot-venue" required></select>
+        <div class="row">
+          <div><label for="slot-starts">Starts at</label>
+            <input id="slot-starts" type="datetime-local" required></div>
+          <div style="flex:0 0 120px"><label for="slot-duration">Minutes</label>
+            <input id="slot-duration" type="number" min="5" max="480" value="60"></div>
+        </div>
+        <div style="margin-top:12px"><button type="submit">Publish slot</button></div>
+      </form>
+      <ul class="list" id="slots-list"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Book a client</h2>
+      <form id="booking-form">
+        <label for="booking-slot">Open slot</label>
+        <select id="booking-slot" required></select>
+        <div class="row">
+          <div><label for="booking-name">Client</label>
+            <input id="booking-name" required placeholder="Mara Vogel"></div>
+          <div><label for="booking-phone">Phone (optional)</label>
+            <input id="booking-phone" placeholder="+7 ..."></div>
+        </div>
+        <label for="booking-participants">Participants</label>
+        <input id="booking-participants" type="number" min="1" value="1">
+        <div style="margin-top:12px"><button type="submit">Create booking</button></div>
+      </form>
+      <ul class="list" id="bookings-list"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Look up a booking</h2>
+      <form id="lookup-form">
+        <label for="lookup-id">Booking id</label>
+        <div class="row">
+          <input id="lookup-id" required placeholder="bk_...">
+          <button type="submit">Find</button>
+        </div>
+      </form>
+      <ul class="list" id="lookup-result"></ul>
+      <p class="hint">Only bookings of your own organisation can be read. Any other id answers “not found”.</p>
+    </div>
+
+    <div class="card">
+      <h2>Last API response</h2>
+      <pre id="last-response" class="muted">no request yet</pre>
+    </div>
+
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const state = { me: null, venues: [], slots: [], bookings: [] };
+const $ = (sel) => document.querySelector(sel);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(message, kind = '') {
+  const el = $('#toast');
+  el.textContent = message; el.className = kind; el.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+function showLastResponse(status, data) {
+  $('#last-response').textContent = `HTTP ${status}\n` + (data === null ? '' : JSON.stringify(data, null, 2));
+}
+function errText(status, data) {
+  const d = data && data.detail;
+  if (typeof d === 'string') return `${status} · ${d}`;
+  if (d && typeof d === 'object') {
+    if (d.message) return `${status} · ${d.message}`;
+    if (d.error) return `${status} · ${d.error}`;
+  }
+  return `HTTP ${status}`;
+}
+async function api(method, path, body, { handle401 = true } = {}) {
+  const headers = {};
+  const opts = { method, headers, credentials: 'same-origin' };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let data = null;
+  if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+  showLastResponse(res.status, data);
+  if (res.status === 401 && handle401) {
+    signOut('Session expired — sign in again.');
+    throw new Error('unauthorized');
+  }
+  return { status: res.status, data, headers: res.headers };
+}
+function signOut(message) {
+  state.me = null;
+  $('#app-view').hidden = true; $('#login-view').hidden = false;
+  $('#tenant-chip').hidden = true; $('#logout').hidden = true;
+  $('#login-password').value = '';
+  if (message) toast(message);
+}
+async function signIn(email, password) {
+  const r = await api('POST', '/auth/login', { email, password }, { handle401: false });
+  if (r.status !== 200) throw new Error(errText(r.status, r.data));
+  state.me = r.data;
+  $('#login-view').hidden = true; $('#app-view').hidden = false;
+  $('#tenant-chip').hidden = false; $('#logout').hidden = false;
+  await refreshAll();
+  toast(`Signed in as ${state.me.organisation}`, 'ok');
+}
+async function refreshAll() {
+  const [me, venues, slots, bookings] = await Promise.all([
+    api('GET', '/me'), api('GET', '/venues'), api('GET', '/slots'), api('GET', '/bookings'),
+  ]);
+  state.me = me.data;
+  state.venues = (venues.data && venues.data.venues) || [];
+  state.slots = (slots.data && slots.data.slots) || [];
+  state.bookings = (bookings.data && bookings.data.bookings) || [];
+  renderAll();
+}
+const fmt = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? iso : d.toLocaleString(); };
+const venueName = (id) => { const v = state.venues.find((x) => x.id === id); return v ? v.name : id; };
+
+function renderAll() { renderMe(); renderVenues(); renderVenueOptions(); renderSlots(); renderSlotOptions(); renderBookings(); }
+
+function renderMe() {
+  const me = state.me; if (!me) return;
+  $('#tenant-chip').textContent = `${me.organisation} · ${me.plan_display_name}`;
+  $('#me-org').textContent = me.organisation;
+  $('#me-plan').textContent = me.plan_display_name;
+  const l = me.limit;
+  $('#me-usage-text').textContent = `${l.used} / ${l.limit} slots`;
+  const bar = $('#me-bar');
+  const pct = l.limit ? Math.min(100, Math.round((l.used / l.limit) * 100)) : 0;
+  bar.querySelector('i').style.width = pct + '%';
+  bar.classList.toggle('full', l.used >= l.limit);
+  $('#me-venues').textContent = me.totals.venues;
+  $('#me-slots').textContent = me.totals.slots;
+  $('#me-bookings').textContent = me.totals.bookings;
+}
+function renderVenues() {
+  const list = $('#venues-list');
+  list.innerHTML = state.venues.length
+    ? state.venues.map((v) => `
+        <li>${esc(v.name)}
+          <div class="meta">${esc(v.kind)} · capacity ${v.capacity} · ${esc(v.id)}</div>
+        </li>`).join('')
+    : '<li class="muted">No venues yet — register one above.</li>';
+}
+function renderVenueOptions() {
+  const sel = $('#slot-venue'); const current = sel.value;
+  sel.innerHTML = state.venues.length
+    ? state.venues.map((v) => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.kind)})</option>`).join('')
+    : '<option value="">register a venue first</option>';
+  if (current && state.venues.some((v) => v.id === current)) sel.value = current;
+}
+function renderSlots() {
+  const list = $('#slots-list');
+  list.innerHTML = state.slots.length
+    ? state.slots.map((s) => `
+        <li>
+          <div class="slot-row">
+            <div>
+              ${esc(venueName(s.venue_id))} — ${esc(fmt(s.starts_at))}
+              <span class="tag ${s.status === 'open' ? 'open' : 'booked'}">${esc(s.status)}</span>
+              <div class="meta">${s.duration_minutes} min · ${s.capacity} places · ${esc(s.id)}</div>
+            </div>
+            ${s.status === 'open'
+              ? `<button class="ghost del" data-delete-slot="${esc(s.id)}">Delete</button>`
+              : ''}
+          </div>
+        </li>`).join('')
+    : '<li class="muted">No slots published yet.</li>';
+  list.querySelectorAll('[data-delete-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => deleteSlot(btn.dataset.deleteSlot));
+  });
+}
+function renderSlotOptions() {
+  const sel = $('#booking-slot');
+  const open = state.slots.filter((s) => s.status === 'open');
+  sel.innerHTML = open.length
+    ? open.map((s) => `<option value="${esc(s.id)}" data-capacity="${s.capacity}">
+         ${esc(venueName(s.venue_id))} — ${esc(fmt(s.starts_at))} (${s.capacity} places)
+       </option>`).join('')
+    : '<option value="">no open slots — publish one first</option>';
+  syncParticipantsMax();
+}
+function syncParticipantsMax() {
+  const sel = $('#booking-slot');
+  const opt = sel.selectedOptions && sel.selectedOptions[0];
+  const cap = opt && opt.dataset ? Number(opt.dataset.capacity || 0) : 0;
+  const input = $('#booking-participants');
+  if (cap > 0) { input.max = String(cap); if (Number(input.value) > cap) input.value = String(cap); }
+  else { input.removeAttribute('max'); }
+}
+function renderBookings() {
+  const list = $('#bookings-list');
+  list.innerHTML = state.bookings.length
+    ? state.bookings.map((b) => `
+        <li>${esc(b.client_name)} — ${b.participants} participant(s)
+          <span class="tag booked">${esc(b.status)}</span>
+          <div class="meta">slot ${esc(b.slot_id)} · ${esc(fmt(b.created_at))} · ${esc(b.id)}</div>
+        </li>`).join('')
+    : '<li class="muted">No bookings yet.</li>';
+}
+
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await signIn($('#login-email').value.trim(), $('#login-password').value); }
+  catch (err) { toast(err.message, 'err'); }
+});
+document.querySelectorAll('[data-email]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#login-email').value = btn.dataset.email;
+    $('#login-password').value = btn.dataset.password;
+    $('#login-form').requestSubmit();
+  });
+});
+$('#logout').addEventListener('click', async () => {
+  try { await api('POST', '/auth/logout', undefined, { handle401: false }); } catch {}
+  signOut('Signed out.');
+});
+$('#venue-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: $('#venue-name').value.trim(), kind: $('#venue-kind').value,
+                 capacity: Number($('#venue-capacity').value || 1) };
+  try {
+    const r = await api('POST', '/venues', body);
+    if (r.status !== 201) throw new Error(errText(r.status, r.data));
+    e.target.reset(); $('#venue-capacity').value = 20;
+    await refreshAll();
+    toast(`Venue registered: ${body.name}`, 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#slot-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const venueId = $('#slot-venue').value;
+  const local = $('#slot-starts').value;
+  if (!venueId || !local) { toast('Choose a venue and a start time.', 'err'); return; }
+  const body = { venue_id: venueId, starts_at: new Date(local).toISOString(),
+                 duration_minutes: Number($('#slot-duration').value || 60) };
+  try {
+    const r = await api('POST', '/slots', body);
+    if (r.status !== 201) throw new Error(errText(r.status, r.data));
+    const remaining = r.headers.get('X-Plan-Remaining');
+    e.target.reset(); $('#slot-duration').value = 60;
+    await refreshAll();
+    toast('Slot published' + (remaining !== null ? ` · ${remaining} slot(s) left.` : '.'), 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#booking-slot').addEventListener('change', syncParticipantsMax);
+$('#booking-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const slotId = $('#booking-slot').value;
+  if (!slotId) { toast('There is no open slot to book.', 'err'); return; }
+  const body = { slot_id: slotId, client_name: $('#booking-name').value.trim(),
+                 client_phone: $('#booking-phone').value.trim() || null,
+                 participants: Number($('#booking-participants').value || 1) };
+  try {
+    const r = await api('POST', '/bookings', body);
+    if (r.status !== 201) throw new Error(errText(r.status, r.data));
+    e.target.reset(); $('#booking-participants').value = 1;
+    await refreshAll();
+    toast('Booking created.', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#lookup-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = $('#lookup-id').value.trim(); const out = $('#lookup-result');
+  if (!id) return;
+  try {
+    const r = await api('GET', `/bookings/${encodeURIComponent(id)}`);
+    if (r.status === 200) {
+      const b = r.data;
+      out.innerHTML = `<li>${esc(b.client_name)} — ${b.participants} participant(s)
+          <span class="tag booked">${esc(b.status)}</span>
+          <div class="meta">phone ${esc(b.client_phone || '—')} · slot ${esc(b.slot_id)}
+            · ${esc(fmt(b.created_at))} · ${esc(b.id)}</div></li>`;
+    } else {
+      out.innerHTML = `<li class="muted">${esc(errText(r.status, r.data))}</li>`;
+      toast(errText(r.status, r.data), 'err');
+    }
+  } catch (err) { toast(err.message, 'err'); }
+});
+async function deleteSlot(id) {
+  if (!confirm('Delete this open slot? This frees one unit of your allowance.')) return;
+  try {
+    const r = await api('DELETE', `/slots/${encodeURIComponent(id)}`);
+    if (r.status !== 200) throw new Error(errText(r.status, r.data));
+    await refreshAll();
+    toast('Slot deleted — capacity freed.', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+}
+(async () => {
+  const r = await api('GET', '/me', undefined, { handle401: false });
+  if (r.status !== 200) return;
+  state.me = r.data;
+  $('#login-view').hidden = true; $('#app-view').hidden = false;
+  $('#tenant-chip').hidden = false; $('#logout').hidden = false;
+  await refreshAll();
+})();
+</script>
+</body>
+</html>
